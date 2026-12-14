@@ -104,6 +104,8 @@ li:first-child{border-top:0}
   <p class="soft" style="margin-top:14px;font-size:13px">Your RSVP is sent privately to the host through FormSubmit. You may be asked to complete a spam check.</p>
   <button class="send" id="send" type="submit" disabled>Send it to Santa 🎅</button>
   <div class="msg" id="msg" role="status"></div>
+  <p style="margin-top:12px"><a id="email-fallback" href="#">Or RSVP by email</a></p>
+  <p class="soft" style="font-size:13px">The email option opens a draft in your email app. Please press Send there.</p>
   <noscript>Please enable JavaScript to submit your RSVP.</noscript></form></div>
   <hr>
   <div class="card"><h2>The Naughty &amp; Nice List</h2>
@@ -139,12 +141,34 @@ li:first-child{border-top:0}
   form.querySelectorAll('input[name="Attendance"]').forEach(function(r){r.addEventListener('change',update)});
   $('minus').onclick=function(){count=Math.max(1,count-1);update()};
   $('plus').onclick=function(){count=Math.min(10,count+1);update()};
-  form.addEventListener('submit',function(event){
-    if(!configured || !nameEl.value.trim() || !choice()){
-      event.preventDefault();check();return;
-    }
-    nameEl.value=nameEl.value.trim();
-    send.disabled=true;msg.textContent='Opening secure RSVP submission…';
+  var fallback=$('email-fallback');
+  function emailDraft(){
+    var selected=choice();
+    var body='Name: '+nameEl.value.trim()+'\nAttendance: '+(selected?selected.value:'')+
+      '\nGuests including me: '+(selected && selected.value==='Yes'?count:0)+'\nNote: '+$('note').value.trim();
+    fallback.href='mailto:'+recipient+'?subject='+encodeURIComponent('Christmas Party RSVP')+'&body='+encodeURIComponent(body);
+  }
+  form.addEventListener('input',emailDraft);
+  form.addEventListener('change',emailDraft);
+  form.addEventListener('click',emailDraft);
+  emailDraft();
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    if(!configured || !nameEl.value.trim() || !choice()){check();return}
+    nameEl.value=nameEl.value.trim();emailDraft();
+    send.disabled=true;msg.textContent='Sending your RSVP…';
+    var controller=new AbortController();
+    var timer=setTimeout(function(){controller.abort()},15000);
+    try{
+      var response=await fetch('https://formsubmit.co/ajax/'+encodeURIComponent(recipient),{
+        method:'POST',body:new FormData(form),headers:{'Accept':'application/json'},signal:controller.signal
+      });
+      var result=await response.json();
+      if(!response.ok || !(result.success===true || result.success==='true'))throw new Error('Submission failed');
+      msg.textContent='RSVP submitted to the email service. Thank you! 🎅';
+    }catch(error){
+      msg.textContent='The RSVP service did not confirm your response. Please use “Or RSVP by email” below, then send the draft. If you also retry here, the host may receive a duplicate.';
+    }finally{clearTimeout(timer);check()}
   });
   addEventListener('pageshow',function(){msg.textContent=configured?'':'RSVP email setup is pending. Please contact the host.';update()});
   update();
