@@ -1,2 +1,2 @@
-// Replace the placeholder with the Gmail address that should receive RSVPs.
-window.RSVP_RECIPIENT = "amrita.talreja@gmail.com";
+// RSVP notifications will be sent to this Gmail address after FormSubmit activation.
+window.RSVP_RECIPIENT = "Amrita.talreja@gmail.com";
